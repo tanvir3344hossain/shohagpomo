@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Tree – Pomodoro Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #1d2723;
+    --surface: #26332e;
+    --surface-2: #2f3e38;
+    --text: #e9f0e7;
+    --muted: #9db0a3;
+    --leaf: #8fcf8a;
+    --accent: #f0c36d;
+    --line: #3a4b44;
+    --serif: "Fraunces", Georgia, serif;
+    --sans: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.5;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 40px;
+  }
+  .app { width: 100%; max-width: 960px; }
+  header { margin-bottom: 20px; }
+  h1 { font-family: var(--serif); font-size: clamp(1.6rem, 4vw, 2.2rem); font-weight: 700; }
+  header p { color: var(--muted); max-width: 52ch; }
+
+  .layout { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; }
+  @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px; }
+
+  /* Tree */
+  .tree-wrap { display: flex; flex-direction: column; align-items: center; }
+  #tree { width: 100%; max-width: 440px; height: auto; display: block; }
+  .tree-caption { text-align: center; margin-top: 4px; }
+  .tree-caption strong { font-family: var(--serif); font-size: 1.15rem; }
+  .tree-caption span { display: block; color: var(--muted); font-size: .92rem; }
+
+  /* Controls */
+  .time { font-family: var(--serif); font-weight: 700; font-size: clamp(3.4rem, 11vw, 5.2rem); letter-spacing: .02em; text-align: center; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .status { text-align: center; color: var(--muted); margin-bottom: 18px; min-height: 1.5em; }
+  .bar { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-bottom: 22px; }
+  .bar > div { height: 100%; width: 0; background: var(--leaf); transition: width .4s linear; }
+
+  .label { font-weight: 700; margin-bottom: 8px; }
+  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 22px; }
+  .chip {
+    font: inherit; font-weight: 700; color: var(--text); background: var(--surface-2);
+    border: 2px solid transparent; border-radius: 14px; padding: 12px 6px; cursor: pointer;
+    transition: border-color .15s, background .15s, transform .1s;
+  }
+  .chip small { display: block; font-weight: 400; color: var(--muted); font-size: .78rem; }
+  .chip:hover:not(:disabled) { border-color: var(--line); }
+  .chip:active:not(:disabled) { transform: scale(.97); }
+  .chip[aria-pressed="true"] { border-color: var(--leaf); background: #33473d; }
+  .chip:disabled { opacity: .45; cursor: not-allowed; }
+
+  .buttons { display: flex; gap: 10px; }
+  .btn {
+    font: inherit; font-weight: 700; border: 0; border-radius: 14px; padding: 14px 18px;
+    cursor: pointer; transition: transform .1s, filter .15s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn:hover { filter: brightness(1.08); }
+  .btn.primary { flex: 1; background: var(--leaf); color: #14281a; font-size: 1.05rem; }
+  .btn.ghost { background: var(--surface-2); color: var(--text); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  .stats { display: flex; gap: 12px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .stat { flex: 1; }
+  .stat b { display: block; font-family: var(--serif); font-size: 1.6rem; }
+  .stat span { color: var(--muted); font-size: .88rem; }
+  .clear { background: none; border: 0; color: var(--muted); font: inherit; font-size: .85rem; text-decoration: underline; cursor: pointer; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>Study Tree</h1>
+    <p>Pick how long you want to study. Stay focused and your tree grows. Longer sessions grow bigger trees.</p>
+  </header>
+
+  <div class="layout">
+    <section class="panel tree-wrap" aria-label="Your tree">
+      <svg id="tree" viewBox="0 0 400 400" role="img" aria-label="Tree growing as you study"></svg>
+      <div class="tree-caption">
+        <strong id="treeName">Sapling</strong>
+        <span id="treeHint">Grows over 25 minutes</span>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Timer">
+      <div class="time" id="time" role="timer" aria-live="off">25:00</div>
+      <div class="status" id="status">Ready when you are.</div>
+      <div class="bar" aria-hidden="true"><div id="bar"></div></div>
+
+      <div class="label">Study time</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="buttons">
+        <button class="btn primary" id="startBtn">Start studying</button>
+        <button class="btn ghost" id="resetBtn">Reset</button>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b id="statTrees">0</b><span>Trees planted</span></div>
+        <div class="stat"><b id="statMins">0</b><span>Minutes studied</span></div>
+      </div>
+      <button class="clear" id="clearBtn">Clear history</button>
+    </section>
+  </div>
+</main>
+
+<script>
+(function () {
+  var DURATIONS = [25, 50, 80, 120, 150, 200];
+  var NAMES = ["Sapling", "Young tree", "Tall tree", "Big tree", "Old tree", "Ancient giant"];
+  var DEPTH = [4, 5, 6, 7, 7, 8];
+  var MIN_LEN = 30, MAX_LEN = 62;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var svg = $("tree");
+  var state = { idx: 0, total: 25 * 60, left: 25 * 60, running: false, endTs: 0, timer: null, tree: null };
+
+  /* ---------- storage (safe) ---------- */
+  function load() {
+    try { return JSON.parse(localStorage.getItem("studytree") || "{}"); } catch (e) { return {}; }
+  }
+  function save(d) { try { localStorage.setItem("studytree", JSON.stringify(d)); } catch (e) {} }
+  function showStats() {
+    var d = load();
+    $("statTrees").textContent = d.trees || 0;
+    $("statMins").textContent = d.mins || 0;
+  }
+
+  /* ---------- tree ---------- */
+  function rng(seed) {
+    return function () {
+      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function build(level, depth, r) {
+    var node = { a: 0, l: 1, kids: [] };
+    if (level === 0) return node.kids = makeKids(1, depth, r), node;
+    return node;
+  }
+  function makeKids(level, depth, r) {
+    if (level >= depth) return [];
+    var n = (level > 0 && level < depth - 2 && r() > 0.7) ? 3 : 2, kids = [];
+    for (var i = 0; i < n; i++) {
+      var side = n === 2 ? (i === 0 ? -1 : 1) : (i - 1);
+      var node = { a: side * (0.3 + r() * 0.35) + (r() - 0.5) * 0.15, l: 0.74 + r() * 0.1, kids: null };
+      node.kids = makeKids(level + 1, depth, r);
+      kids.push(node);
+    }
+    return kids;
+  }
+
+  var LEAF_COLORS = ["#7fc47a", "#8fcf8a", "#a3d98f", "#6fb56f"];
+
+  function draw(g) {
+    var depth = DEPTH[state.idx];
+    var L = MIN_LEN + (MAX_LEN - MIN_LEN) * state.idx / (DURATIONS.length - 1);
+    var out = "";
+    // ground
+    out += '<ellipse cx="200" cy="372" rx="130" ry="14" fill="#2f3e38"/>';
+    out += '<ellipse cx="200" cy="369" rx="90" ry="8" fill="#3a4b44"/>';
+
+    var lines = "", leaves = "";
+    function rec(node, x, y, ang, len, level) {
+      var p = Math.max(0, Math.min(1, g * depth - level));
+      if (p <= 0) return;
+      var seg = len * node.l * p;
+      var x2 = x + Math.sin(ang) * seg, y2 = y - Math.cos(ang) * seg;
+      var w = Math.max(1.4, (depth - level) * (0.7 + L / 38));
+      lines += '<line x1="' + x.toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" stroke-width="' + w.toFixed(1) + '"/>';
+      if (level >= depth - 2) {
+        var rr = (3 + L / 9) * p * (level === depth - 1 ? 1 : 0.7);
+        var c = LEAF_COLORS[(Math.round(x2 * 7 + y2 * 3)) % 4 < 0 ? 0 : Math.abs(Math.round(x2 * 7 + y2 * 3)) % 4];
+        leaves += '<circle cx="' + x2.toFixed(1) + '" cy="' + y2.toFixed(1) + '" r="' + rr.toFixed(1) + '" fill="' + c + '" opacity=".9"/>';
+      }
+      if (p >= 1 && node.kids) {
+        for (var i = 0; i < node.kids.length; i++) {
+          rec(node.kids[i], x2, y2, ang + node.kids[i].a, len * node.l, level + 1);
+        }
+      }
+    }
+    if (g <= 0.001) {
+      out += '<ellipse cx="200" cy="366" rx="9" ry="5" fill="#8b6b4a"/>';
+    } else {
+      rec(state.tree, 200, 368, 0, L, 0);
+      out += '<g stroke="#8b6b4a" stroke-linecap="round">' + lines + '</g>' + leaves;
+    }
+    svg.innerHTML = out;
+  }
+
+  function newTree() {
+    state.tree = build(0, DEPTH[state.idx], rng(7 + state.idx * 31));
+  }
+
+  /* ---------- UI helpers ---------- */
+  function fmt(s) {
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    var mm = String(m).padStart(2, "0"), ss = String(sec).padStart(2, "0");
+    return (h > 0 ? h + ":" : "") + mm + ":" + ss;
+  }
+  function render() {
+    var g = 1 - state.left / state.total;
+    $("time").textContent = fmt(state.left);
+    $("bar").style.width = (g * 100).toFixed(1) + "%";
+    draw(g);
+    document.title = state.running ? fmt(state.left) + " – Study Tree" : "Study Tree – Pomodoro Timer";
+  }
+  function setIdx(i) {
+    state.idx = i;
+    state.total = state.left = DURATIONS[i] * 60;
+    $("treeName").textContent = NAMES[i];
+    $("treeHint").textContent = "Grows over " + DURATIONS[i] + " minutes";
+    var chips = document.querySelectorAll(".chip");
+    chips.forEach(function (c, k) { c.setAttribute("aria-pressed", k === i ? "true" : "false"); });
+    newTree();
+    $("status").textContent = "Ready when you are.";
+    render();
+  }
+  function lockChips(lock) {
+    document.querySelectorAll(".chip").forEach(function (c) { c.disabled = lock; });
+  }
+
+  /* ---------- timer ---------- */
+  function tick() {
+    var left = Math.max(0, Math.round((state.endTs - Date.now()) / 1000));
+    if (left !== state.left) { state.left = left; render(); }
+    if (left <= 0) finish();
+  }
+  function start() {
+    state.running = true;
+    state.endTs = Date.now() + state.left * 1000;
+    state.timer = setInterval(tick, 250);
+    lockChips(true);
+    $("startBtn").textContent = "Pause";
+    $("status").textContent = "Focus. Your tree is growing.";
+  }
+  function pause() {
+    state.running = false;
+    clearInterval(state.timer);
+    $("startBtn").textContent = "Resume";
+    $("status").textContent = "Paused. Your tree is waiting.";
+    render();
+  }
+  function reset() {
+    state.running = false;
+    clearInterval(state.timer);
+    state.left = state.total;
+    lockChips(false);
+    $("startBtn").textContent = "Start studying";
+    $("status").textContent = "Ready when you are.";
+    render();
+  }
+  function finish() {
+    state.running = false;
+    clearInterval(state.timer);
+    var d = load();
+    d.trees = (d.trees || 0) + 1;
+    d.mins = (d.mins || 0) + DURATIONS[state.idx];
+    save(d);
+    showStats();
+    lockChips(false);
+    $("startBtn").textContent = "Start studying";
+    $("status").textContent = "Done! You planted a " + NAMES[state.idx].toLowerCase() + ". Take a break.";
+    state.left = 0;
+    render();
+    beep();
+    state.left = state.total;
+    $("time").textContent = fmt(state.total);
+    document.title = "Done – Study Tree";
+  }
+  function beep() {
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.35, 0.7].forEach(function (t) {
+        var o = ctx.createOscillator(), gn = ctx.createGain();
+        o.frequency.value = 660; o.connect(gn); gn.connect(ctx.destination);
+        gn.gain.setValueAtTime(0.15, ctx.currentTime + t);
+        gn.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.3);
+        o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.3);
+      });
+    } catch (e) {}
+  }
+
+  /* ---------- init ---------- */
+  var chipBox = $("chips");
+  DURATIONS.forEach(function (m, i) {
+    var b = document.createElement("button");
+    b.className = "chip";
+    b.innerHTML = m + ' min<small>' + NAMES[i] + '</small>';
+    b.addEventListener("click", function () { setIdx(i); });
+    chipBox.appendChild(b);
+  });
+  $("startBtn").addEventListener("click", function () { state.running ? pause() : start(); });
+  $("resetBtn").addEventListener("click", reset);
+  $("clearBtn").addEventListener("click", function () {
+    if (confirm("Clear your tree and minutes history?")) { save({}); showStats(); }
+  });
+  document.addEventListener("visibilitychange", function () { if (state.running) tick(); });
+  window.addEventListener("beforeunload", function (e) {
+    if (state.running) { e.preventDefault(); e.returnValue = ""; }
+  });
+
+  showStats();
+  setIdx(0);
+})();
+</script>
+</body>
+</html>
